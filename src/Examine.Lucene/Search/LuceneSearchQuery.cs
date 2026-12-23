@@ -474,18 +474,10 @@ namespace Examine.Lucene.Search
             var fieldValueType = _searchContext.GetFieldValueType(field);
             var dateTimeType = fieldValueType as DateTimeType;
 
-            long ToTicks(DateTimeOffset value) => dateTimeType?.ToIndexedTicks(value) ?? value.UtcTicks;
-
             var longRanges = new Int64Range[dateTimeRanges.Length];
             for (var i = 0; i < dateTimeRanges.Length; i++)
             {
-                var range = dateTimeRanges[i];
-                longRanges[i] = new Int64Range(
-                    range.Label,
-                    range.Min.HasValue ? ToTicks(range.Min.Value) : long.MinValue,
-                    !range.Min.HasValue || range.MinInclusive,
-                    range.Max.HasValue ? ToTicks(range.Max.Value) : long.MaxValue,
-                    !range.Max.HasValue || range.MaxInclusive);
+                longRanges[i] = ToInt64Range(dateTimeRanges[i], dateTimeType);
             }
 
             var valueType = fieldValueType as IIndexFacetValueType;
@@ -494,6 +486,45 @@ namespace Examine.Lucene.Search
             _facetFields.Add(facet);
 
             return new LuceneFacetOperation(this);
+        }
+
+        private static Int64Range ToInt64Range(DateTimeOffsetRange range, DateTimeType? dateTimeType)
+        {
+            var min = long.MinValue;
+            var minInclusive = true;
+            var max = long.MaxValue;
+            var maxInclusive = true;
+
+            // Indexed dates are rounded down to the field's resolution, so each indexed value stands for a whole
+            // resolution period. A bound that falls inside a period includes that period, otherwise rounding could
+            // exclude matching documents or turn a valid range (e.g. 09:00-17:00 on a day field) into an empty one.
+            if (range.Min is { } minValue)
+            {
+                min = dateTimeType?.ToIndexedTicks(minValue) ?? minValue.UtcTicks;
+                minInclusive = range.MinInclusive || min != minValue.UtcTicks;
+            }
+
+            if (range.Max is { } maxValue)
+            {
+                max = dateTimeType?.ToIndexedTicks(maxValue) ?? maxValue.UtcTicks;
+                maxInclusive = range.MaxInclusive || max != maxValue.UtcTicks;
+            }
+
+            if (min > max || (min == max && !(minInclusive && maxInclusive)))
+            {
+                if (range.Min is { } originalMin && range.Max is { } originalMax
+                    && (originalMin.UtcTicks > originalMax.UtcTicks
+                        || (originalMin.UtcTicks == originalMax.UtcTicks && !(range.MinInclusive && range.MaxInclusive))))
+                {
+                    throw new ArgumentException($"The date range '{range.Label}' is empty.", nameof(range));
+                }
+
+                // The range falls within a single resolution period, starting exclusively on its boundary
+                max = min;
+                minInclusive = maxInclusive = true;
+            }
+
+            return new Int64Range(range.Label, min, minInclusive, max, maxInclusive);
         }
 
         private string GetFacetField(string field)
