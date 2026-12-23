@@ -186,6 +186,14 @@ Examine.Search.BooleanOperation
 Examine.Search.BooleanOperation.And = 0 -> Examine.Search.BooleanOperation
 Examine.Search.BooleanOperation.Not = 2 -> Examine.Search.BooleanOperation
 Examine.Search.BooleanOperation.Or = 1 -> Examine.Search.BooleanOperation
+Examine.Search.DateTimeOffsetRange
+Examine.Search.DateTimeOffsetRange.DateTimeOffsetRange() -> void
+Examine.Search.DateTimeOffsetRange.DateTimeOffsetRange(string! label, System.DateTimeOffset? min, bool minInclusive, System.DateTimeOffset? max, bool maxInclusive) -> void
+Examine.Search.DateTimeOffsetRange.Label.get -> string!
+Examine.Search.DateTimeOffsetRange.Max.get -> System.DateTimeOffset?
+Examine.Search.DateTimeOffsetRange.MaxInclusive.get -> bool
+Examine.Search.DateTimeOffsetRange.Min.get -> System.DateTimeOffset?
+Examine.Search.DateTimeOffsetRange.MinInclusive.get -> bool
 Examine.Search.DoubleRange
 Examine.Search.DoubleRange.DoubleRange() -> void
 Examine.Search.DoubleRange.DoubleRange(string label, double min, bool minInclusive, double max, bool maxInclusive) -> void
@@ -239,6 +247,7 @@ Examine.Search.IFacetLabel.Components.get -> string[]
 Examine.Search.IFacetLabel.Length.get -> int
 Examine.Search.IFacetLabel.Subpath(int length) -> Examine.Search.IFacetLabel
 Examine.Search.IFacetOperations
+Examine.Search.IFacetOperations.FacetDateTimeRange(string! field, params Examine.Search.DateTimeOffsetRange[]! dateTimeRanges) -> Examine.Search.IFacetOperations!
 Examine.Search.IFacetOperations.FacetDoubleRange(string field, params Examine.Search.DoubleRange[] doubleRanges) -> Examine.Search.IFacetOperations
 Examine.Search.IFacetOperations.FacetFloatRange(string field, params Examine.Search.FloatRange[] floatRanges) -> Examine.Search.IFacetOperations
 Examine.Search.IFacetOperations.FacetLongRange(string field, params Examine.Search.Int64Range[] longRanges) -> Examine.Search.IFacetOperations
