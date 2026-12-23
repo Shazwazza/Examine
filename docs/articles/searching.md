@@ -560,7 +560,7 @@ var priceFacetResults = results.GetFacet("Price");
 
 #### Date range example
 
-[`FacetDateTimeRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDateTimeRange_System_String_Examine_Search_DateTimeOffsetRange___) facets on a date field using [`DateTimeOffsetRange`](xref:Examine.Search.DateTimeOffsetRange) bounds, constructed as `(label, min, minInclusive, max, maxInclusive)`. Bounds are normalized to UTC and compared at the field's date resolution: a bound that falls inside a resolution period (for example 09:00 on a day field) includes that whole period, since indexed dates are rounded down to it. Pass `null` for `min` or `max` to leave that side of the range open. An empty or inverted range throws an `ArgumentException`.
+[`FacetDateTimeRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDateTimeRange_System_String_Examine_Search_DateTimeOffsetRange___) facets on a date field using [`DateTimeOffsetRange`](xref:Examine.Search.DateTimeOffsetRange) bounds, constructed as `(label, min, minInclusive, max, maxInclusive)`. Bounds are normalized to UTC and compared at the field's date resolution: indexed dates are rounded down to their resolution period (for example the day, on a day field), and a range counts every period it overlaps. So `09:00-17:00` on a day field counts that whole day, as does an exclusive start at midnight. Pass `null` for `min` or `max` to leave that side of the range open. An empty or inverted range throws an `ArgumentException`.
 
 ```csharp
 var now = DateTimeOffset.UtcNow;

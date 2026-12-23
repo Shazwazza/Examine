@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Examine.Lucene.Indexing;
 using Examine.Search;
 using Lucene.Net.Analysis;
+using Lucene.Net.Documents;
 using Lucene.Net.Facet;
 using Lucene.Net.Search;
 
@@ -490,18 +491,28 @@ namespace Examine.Lucene.Search
 
         private static Int64Range ToInt64Range(DateTimeOffsetRange range, DateTimeType? dateTimeType)
         {
+            if (range.Min is { } originalMin && range.Max is { } originalMax
+                && (originalMin.UtcTicks > originalMax.UtcTicks
+                    || (originalMin.UtcTicks == originalMax.UtcTicks && !(range.MinInclusive && range.MaxInclusive))))
+            {
+                throw new ArgumentException($"The date range '{range.Label}' is empty.", nameof(range));
+            }
+
             var min = long.MinValue;
             var minInclusive = true;
             var max = long.MaxValue;
             var maxInclusive = true;
 
             // Indexed dates are rounded down to the field's resolution, so each indexed value stands for a whole
-            // resolution period. A bound that falls inside a period includes that period, otherwise rounding could
-            // exclude matching documents or turn a valid range (e.g. 09:00-17:00 on a day field) into an empty one.
+            // resolution period, and a range includes every period it overlaps. A minimum always overlaps its own
+            // period on coarse fields (even when exclusive, the rest of the period is after it); a maximum overlaps
+            // its period unless it is exclusive and exactly on the period's start.
+            var isCoarse = dateTimeType != null && dateTimeType.Resolution != DateResolution.MILLISECOND;
+
             if (range.Min is { } minValue)
             {
                 min = dateTimeType?.ToIndexedTicks(minValue) ?? minValue.UtcTicks;
-                minInclusive = range.MinInclusive || min != minValue.UtcTicks;
+                minInclusive = range.MinInclusive || isCoarse || min != minValue.UtcTicks;
             }
 
             if (range.Max is { } maxValue)
@@ -512,14 +523,7 @@ namespace Examine.Lucene.Search
 
             if (min > max || (min == max && !(minInclusive && maxInclusive)))
             {
-                if (range.Min is { } originalMin && range.Max is { } originalMax
-                    && (originalMin.UtcTicks > originalMax.UtcTicks
-                        || (originalMin.UtcTicks == originalMax.UtcTicks && !(range.MinInclusive && range.MaxInclusive))))
-                {
-                    throw new ArgumentException($"The date range '{range.Label}' is empty.", nameof(range));
-                }
-
-                // The range falls within a single resolution period, starting exclusively on its boundary
+                // A non-empty range within a single millisecond that starts exclusively on its boundary
                 max = min;
                 minInclusive = maxInclusive = true;
             }

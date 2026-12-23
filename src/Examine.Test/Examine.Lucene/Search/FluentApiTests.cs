@@ -1028,6 +1028,7 @@ namespace Examine.Test.Examine.Lucene.Search
                     new DateTimeOffsetRange("4th", new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true),
                     new DateTimeOffsetRange("same day", new DateTimeOffset(2000, 01, 04, 8, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 17, 0, 0, TimeSpan.Zero), false),
                     new DateTimeOffsetRange("after midnight", new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("between midnights", new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false, new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), false),
                     new DateTimeOffsetRange("spanning days", new DateTimeOffset(2000, 01, 03, 9, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 6, 0, 0, TimeSpan.Zero), false),
                     new DateTimeOffsetRange("day before", new DateTimeOffset(2000, 01, 03, 9, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false)))
                 .Execute();
@@ -1037,12 +1038,21 @@ namespace Examine.Test.Examine.Lucene.Search
             Assert.AreEqual(2, facetResult!.Facet("4th")!.Value);
             Assert.AreEqual(2, facetResult.Facet("same day")!.Value);
             Assert.AreEqual(2, facetResult.Facet("after midnight")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("between midnights")!.Value);
             Assert.AreEqual(2, facetResult.Facet("spanning days")!.Value);
             Assert.AreEqual(0, facetResult.Facet("day before")!.Value);
 
             Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
                 .WithFacets(facets => facets.FacetDateTimeRange("created",
                     new DateTimeOffsetRange("inverted", new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), true))));
+
+            // Empty ranges within a single day must not be widened to that day by rounding
+            Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("inverted same day", new DateTimeOffset(2000, 01, 04, 17, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 9, 0, 0, TimeSpan.Zero), false))));
+            Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("equal exclusive", new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), false))));
         }
 
         [TestCase(FacetTestType.TaxonomyFacets)]
