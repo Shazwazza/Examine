@@ -328,6 +328,7 @@ Examine.Lucene.Search.LuceneFacetLabel.LuceneFacetLabel(Lucene.Net.Facet.Taxonom
 Examine.Lucene.Search.LuceneFacetLabel.Subpath(int length) -> Examine.Search.IFacetLabel!
 Examine.Lucene.Search.LuceneFacetOperation
 Examine.Lucene.Search.LuceneFacetOperation.Execute(Examine.Search.QueryOptions? options = null) -> Examine.ISearchResults!
+Examine.Lucene.Search.LuceneFacetOperation.FacetDateTimeRange(string! field, params Examine.Search.DateTimeOffsetRange[]! dateTimeRanges) -> Examine.Search.IFacetOperations!
 Examine.Lucene.Search.LuceneFacetOperation.FacetDoubleRange(string! field, params Examine.Search.DoubleRange[]! doubleRanges) -> Examine.Search.IFacetOperations!
 Examine.Lucene.Search.LuceneFacetOperation.FacetFloatRange(string! field, params Examine.Search.FloatRange[]! floatRanges) -> Examine.Search.IFacetOperations!
 Examine.Lucene.Search.LuceneFacetOperation.FacetLongRange(string! field, params Examine.Search.Int64Range[]! longRanges) -> Examine.Search.IFacetOperations!
