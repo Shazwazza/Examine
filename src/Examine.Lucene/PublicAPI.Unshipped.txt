@@ -1,1 +1,2 @@
 #nullable enable
+Examine.Lucene.Search.LuceneFacetOperation.FacetDateTimeRange(string! field, params Examine.Search.DateTimeOffsetRange[]! dateTimeRanges) -> Examine.Search.IFacetOperations!

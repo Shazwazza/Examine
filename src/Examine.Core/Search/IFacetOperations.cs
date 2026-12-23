@@ -31,5 +31,16 @@ namespace Examine.Search
         /// Add a range facet to the current query
         /// </summary>
         IFacetOperations FacetLongRange(string field, params Int64Range[] longRanges);
+
+        /// <summary>
+        /// Add a date range facet to the current query
+        /// </summary>
+        /// <remarks>
+        /// Range bounds are normalized to UTC. A <c>null</c> minimum or maximum makes the range open-ended.
+        /// The default implementation throws <see cref="NotSupportedException"/>; providers that support
+        /// date range facets override it.
+        /// </remarks>
+        IFacetOperations FacetDateTimeRange(string field, params DateTimeOffsetRange[] dateTimeRanges)
+            => throw new NotSupportedException($"{GetType().FullName} does not support date range facets.");
     }
 }

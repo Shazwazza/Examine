@@ -960,6 +960,103 @@ namespace Examine.Test.Examine.Lucene.Search
 
         [TestCase(FacetTestType.TaxonomyFacets)]
         [TestCase(FacetTestType.SortedSetFacets)]
+        public void Facet_DateTimeRange_Normalizes_To_Utc_And_Supports_Open_Ended_Ranges(FacetTestType withFacets)
+        {
+            var fieldDefinitionCollection = new FieldDefinitionCollection(new FieldDefinition("created",
+                withFacets == FacetTestType.TaxonomyFacets ? FieldDefinitionTypes.FacetTaxonomyDateTime : FieldDefinitionTypes.FacetDateTime));
+
+            var analyzer = new StandardAnalyzer(LuceneInfo.CurrentVersion);
+            using var luceneDir = new RandomIdRAMDirectory();
+            using var luceneTaxonomyDir = new RandomIdRAMDirectory();
+            using var indexer = GetTestIndex(luceneDir, luceneTaxonomyDir, analyzer, fieldDefinitionCollection);
+
+            indexer.IndexItems(
+            [
+                ValueSet.FromObject("1", "content", new { created = new DateTimeOffset(2000, 01, 02, 0, 0, 0, TimeSpan.Zero) }),
+                // 2000-01-04T00:00Z
+                ValueSet.FromObject("2", "content", new { created = new DateTimeOffset(2000, 01, 04, 10, 0, 0, TimeSpan.FromHours(10)) }),
+                ValueSet.FromObject("3", "content", new { created = new DateTime(2000, 01, 05, 0, 0, 0, DateTimeKind.Utc) }),
+                ValueSet.FromObject("4", "content", new { created = new DateTimeOffset(2000, 01, 08, 0, 0, 0, TimeSpan.Zero) })
+            ]);
+
+            var searcher = indexer.Searcher;
+
+            var results = searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("before 3rd", null, false, new DateTimeOffset(2000, 01, 03, 0, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("up to 4th", null, false, new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), true),
+                    // 2000-01-04T00:00Z to 2000-01-05T00:00Z (exclusive), expressed with a +02:00 offset
+                    new DateTimeOffsetRange("4th", new DateTimeOffset(2000, 01, 04, 2, 0, 0, TimeSpan.FromHours(2)), true, new DateTimeOffset(2000, 01, 05, 2, 0, 0, TimeSpan.FromHours(2)), false),
+                    new DateTimeOffsetRange("5th onward", new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), true, null, false),
+                    new DateTimeOffsetRange("after 5th", new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), false, null, false)))
+                .Execute();
+
+            Assert.AreEqual(4, results.TotalItemCount);
+
+            var facetResult = results.GetFacet("created");
+            Assert.IsNotNull(facetResult);
+            Assert.AreEqual(1, facetResult!.Facet("before 3rd")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("up to 4th")!.Value);
+            Assert.AreEqual(1, facetResult.Facet("4th")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("5th onward")!.Value);
+            Assert.AreEqual(1, facetResult.Facet("after 5th")!.Value);
+        }
+
+        [TestCase(FacetTestType.TaxonomyFacets)]
+        [TestCase(FacetTestType.SortedSetFacets)]
+        public void Facet_DateTimeRange_Rounds_Bounds_To_Field_Resolution(FacetTestType withFacets)
+        {
+            var fieldDefinitionCollection = new FieldDefinitionCollection(new FieldDefinition("created",
+                withFacets == FacetTestType.TaxonomyFacets ? FieldDefinitionTypes.FacetTaxonomyDateDay : FieldDefinitionTypes.FacetDateDay));
+
+            var analyzer = new StandardAnalyzer(LuceneInfo.CurrentVersion);
+            using var luceneDir = new RandomIdRAMDirectory();
+            using var luceneTaxonomyDir = new RandomIdRAMDirectory();
+            using var indexer = GetTestIndex(luceneDir, luceneTaxonomyDir, analyzer, fieldDefinitionCollection);
+
+            indexer.IndexItems(
+            [
+                ValueSet.FromObject("1", "content", new { created = new DateTimeOffset(2000, 01, 04, 9, 0, 0, TimeSpan.Zero) }),
+                ValueSet.FromObject("2", "content", new { created = new DateTimeOffset(2000, 01, 04, 20, 0, 0, TimeSpan.Zero) })
+            ]);
+
+            var searcher = indexer.Searcher;
+
+            // Both documents are indexed as 2000-01-04 at day resolution, so a bound inside that day includes the whole day
+            var results = searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("4th", new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true),
+                    new DateTimeOffsetRange("same day", new DateTimeOffset(2000, 01, 04, 8, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 17, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("after midnight", new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("between midnights", new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false, new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("spanning days", new DateTimeOffset(2000, 01, 03, 9, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 6, 0, 0, TimeSpan.Zero), false),
+                    new DateTimeOffsetRange("day before", new DateTimeOffset(2000, 01, 03, 9, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), false)))
+                .Execute();
+
+            var facetResult = results.GetFacet("created");
+            Assert.IsNotNull(facetResult);
+            Assert.AreEqual(2, facetResult!.Facet("4th")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("same day")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("after midnight")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("between midnights")!.Value);
+            Assert.AreEqual(2, facetResult.Facet("spanning days")!.Value);
+            Assert.AreEqual(0, facetResult.Facet("day before")!.Value);
+
+            Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("inverted", new DateTimeOffset(2000, 01, 05, 0, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 0, 0, 0, TimeSpan.Zero), true))));
+
+            // Empty ranges within a single day must not be widened to that day by rounding
+            Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("inverted same day", new DateTimeOffset(2000, 01, 04, 17, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 9, 0, 0, TimeSpan.Zero), false))));
+            Assert.Throws<ArgumentException>(() => searcher.CreateQuery().All()
+                .WithFacets(facets => facets.FacetDateTimeRange("created",
+                    new DateTimeOffsetRange("equal exclusive", new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), true, new DateTimeOffset(2000, 01, 04, 12, 0, 0, TimeSpan.Zero), false))));
+        }
+
+        [TestCase(FacetTestType.TaxonomyFacets)]
+        [TestCase(FacetTestType.SortedSetFacets)]
         [TestCase(FacetTestType.NoFacets)]
         public void Managed_Full_Text(FacetTestType withFacets)
         {

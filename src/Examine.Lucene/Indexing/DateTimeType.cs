@@ -56,7 +56,7 @@ namespace Examine.Lucene.Indexing
             // Support setting taxonomy path
             if (_isFacetable && _taxonomyIndex && value is object[] objArr && objArr != null && objArr.Length == 2)
             {
-                if (!TryConvert(objArr[0], out DateTime parsedVal))
+                if (!TryConvertDate(objArr[0], out var parsedVal))
                 {
                     return;
                 }
@@ -81,7 +81,7 @@ namespace Examine.Lucene.Indexing
         /// <inheritdoc/>
         protected override void AddSingleValue(Document doc, object value)
         {
-            if (!TryConvert(value, out DateTime parsedVal))
+            if (!TryConvertDate(value, out var parsedVal))
             {
                 return;
             }
@@ -108,6 +108,22 @@ namespace Examine.Lucene.Indexing
         /// <param name="date"></param>
         /// <returns></returns>
         protected long DateToLong(DateTime date) => DateTools.Round(date, Resolution).Ticks;
+
+        /// <summary>
+        /// Returns the ticks that would be indexed for the UTC equivalent of <paramref name="date"/>.
+        /// </summary>
+        internal long ToIndexedTicks(DateTimeOffset date) => DateToLong(date.UtcDateTime);
+
+        private bool TryConvertDate(object value, out DateTime parsedVal)
+        {
+            if (value is DateTimeOffset dateTimeOffset)
+            {
+                parsedVal = dateTimeOffset.UtcDateTime;
+                return true;
+            }
+
+            return TryConvert(value, out parsedVal);
+        }
 
         /// <inheritdoc/>
         public override Query? GetQuery(string query)

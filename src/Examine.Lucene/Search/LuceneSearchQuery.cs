@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Examine.Lucene.Indexing;
 using Examine.Search;
 using Lucene.Net.Analysis;
+using Lucene.Net.Documents;
 using Lucene.Net.Facet;
 using Lucene.Net.Search;
 
@@ -465,6 +466,69 @@ namespace Examine.Lucene.Search
             _facetFields.Add(facet);
 
             return new LuceneFacetOperation(this);
+        }
+
+        internal IFacetOperations FacetInternal(string field, params DateTimeOffsetRange[] dateTimeRanges)
+        {
+            dateTimeRanges ??= Array.Empty<DateTimeOffsetRange>();
+
+            var fieldValueType = _searchContext.GetFieldValueType(field);
+            var dateTimeType = fieldValueType as DateTimeType;
+
+            var longRanges = new Int64Range[dateTimeRanges.Length];
+            for (var i = 0; i < dateTimeRanges.Length; i++)
+            {
+                longRanges[i] = ToInt64Range(dateTimeRanges[i], dateTimeType);
+            }
+
+            var valueType = fieldValueType as IIndexFacetValueType;
+            var facet = new FacetLongField(field, longRanges, GetFacetField(field), isTaxonomyIndexed: valueType?.IsTaxonomyFaceted ?? false);
+
+            _facetFields.Add(facet);
+
+            return new LuceneFacetOperation(this);
+        }
+
+        private static Int64Range ToInt64Range(DateTimeOffsetRange range, DateTimeType? dateTimeType)
+        {
+            if (range.Min is { } originalMin && range.Max is { } originalMax
+                && (originalMin.UtcTicks > originalMax.UtcTicks
+                    || (originalMin.UtcTicks == originalMax.UtcTicks && !(range.MinInclusive && range.MaxInclusive))))
+            {
+                throw new ArgumentException($"The date range '{range.Label}' is empty.", nameof(range));
+            }
+
+            var min = long.MinValue;
+            var minInclusive = true;
+            var max = long.MaxValue;
+            var maxInclusive = true;
+
+            // Indexed dates are rounded down to the field's resolution, so each indexed value stands for a whole
+            // resolution period, and a range includes every period it overlaps. A minimum always overlaps its own
+            // period on coarse fields (even when exclusive, the rest of the period is after it); a maximum overlaps
+            // its period unless it is exclusive and exactly on the period's start.
+            var isCoarse = dateTimeType != null && dateTimeType.Resolution != DateResolution.MILLISECOND;
+
+            if (range.Min is { } minValue)
+            {
+                min = dateTimeType?.ToIndexedTicks(minValue) ?? minValue.UtcTicks;
+                minInclusive = range.MinInclusive || isCoarse || min != minValue.UtcTicks;
+            }
+
+            if (range.Max is { } maxValue)
+            {
+                max = dateTimeType?.ToIndexedTicks(maxValue) ?? maxValue.UtcTicks;
+                maxInclusive = range.MaxInclusive || max != maxValue.UtcTicks;
+            }
+
+            if (min > max || (min == max && !(minInclusive && maxInclusive)))
+            {
+                // A non-empty range within a single millisecond that starts exclusively on its boundary
+                max = min;
+                minInclusive = maxInclusive = true;
+            }
+
+            return new Int64Range(range.Label, min, minInclusive, max, maxInclusive);
         }
 
         private string GetFacetField(string field)

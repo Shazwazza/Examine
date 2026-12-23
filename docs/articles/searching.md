@@ -329,6 +329,7 @@ Facets are requested with [`WithFacets`](xref:Examine.Search.IFaceting#Examine_S
 
 * [`FacetString`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetString_System_String_System_Action_Examine_Search_IFacetQueryField__System_String___) - facet on a string field, optionally filtered to specific values
 * [`FacetLongRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetLongRange_System_String_Examine_Search_Int64Range___) - facet on `int`/`long`/`DateTime` ranges
+* [`FacetDateTimeRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDateTimeRange_System_String_Examine_Search_DateTimeOffsetRange___) - facet on date ranges using `DateTimeOffset` bounds
 * [`FacetDoubleRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDoubleRange_System_String_Examine_Search_DoubleRange___) - facet on `double` ranges
 * [`FacetFloatRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetFloatRange_System_String_Examine_Search_FloatRange___) - facet on `float` ranges
 
@@ -557,9 +558,38 @@ var priceFacetResults = results.GetFacet("Price");
 */
 ```
 
-#### DateTime range example
+#### Date range example
 
-`DateTime` fields are stored as ticks, so range bounds are expressed with [`DateTime.Ticks`](https://learn.microsoft.com/en-us/dotnet/api/system.datetime.ticks).
+[`FacetDateTimeRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDateTimeRange_System_String_Examine_Search_DateTimeOffsetRange___) facets on a date field using [`DateTimeOffsetRange`](xref:Examine.Search.DateTimeOffsetRange) bounds, constructed as `(label, min, minInclusive, max, maxInclusive)`. Bounds are normalized to UTC and compared at the field's date resolution: indexed dates are rounded down to their resolution period (for example the day, on a day field), and a range counts every period it overlaps. So `09:00-17:00` on a day field counts that whole day, as does an exclusive start at midnight. Pass `null` for `min` or `max` to leave that side of the range open. An empty or inverted range throws an `ArgumentException`.
+
+```csharp
+var now = DateTimeOffset.UtcNow;
+var searcher = myIndex.Searcher;
+var results = searcher.CreateQuery()
+    .All()
+    .WithFacets(facets => facets.FacetDateTimeRange("Created",
+        new DateTimeOffsetRange("older", null, false, now.AddDays(-7), false),
+        new DateTimeOffsetRange("last week", now.AddDays(-7), true, now, true),
+        new DateTimeOffsetRange("future", now, false, null, false)))
+    .Execute();
+
+var createdFacetResults = results.GetFacet("Created");
+
+/* 
+* Example value
+* Label: older, Value: 12
+* Label: last week, Value: 3
+* Label: future, Value: 1
+*/
+```
+
+`DateTimeOffset` values can be indexed directly into date fields; they are stored as their UTC equivalent. `DateTime` values are stored as-is, so index them as UTC when combining them with date range facets.
+
+_**Note**: [`FacetDateTimeRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetDateTimeRange_System_String_Examine_Search_DateTimeOffsetRange___) has a default implementation that throws [`NotSupportedException`](https://learn.microsoft.com/en-us/dotnet/api/system.notsupportedexception); providers that support date range facets, including Examine's Lucene provider, override it._
+
+#### DateTime ticks range example
+
+Date fields can also be faceted with [`FacetLongRange`](xref:Examine.Search.IFacetOperations#Examine_Search_IFacetOperations_FacetLongRange_System_String_Examine_Search_Int64Range___), since `DateTime` fields are stored as ticks. Range bounds are then expressed with [`DateTime.Ticks`](https://learn.microsoft.com/en-us/dotnet/api/system.datetime.ticks).
 
 ```csharp
 var searcher = myIndex.Searcher;
