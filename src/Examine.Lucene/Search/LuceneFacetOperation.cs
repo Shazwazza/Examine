@@ -34,6 +34,9 @@ namespace Examine.Lucene.Search
         public IFacetOperations FacetLongRange(string field, params Int64Range[] longRanges) => _search.FacetInternal(field, longRanges);
 
         /// <inheritdoc/>
+        public IFacetOperations FacetDateTimeRange(string field, params DateTimeOffsetRange[] dateTimeRanges) => _search.FacetInternal(field, dateTimeRanges);
+
+        /// <inheritdoc/>
         public override string ToString() => _search.ToString();
     }
 }

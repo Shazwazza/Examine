@@ -1,1 +1,10 @@
 #nullable enable
+Examine.Search.DateTimeOffsetRange
+Examine.Search.DateTimeOffsetRange.DateTimeOffsetRange() -> void
+Examine.Search.DateTimeOffsetRange.DateTimeOffsetRange(string! label, System.DateTimeOffset? min, bool minInclusive, System.DateTimeOffset? max, bool maxInclusive) -> void
+Examine.Search.DateTimeOffsetRange.Label.get -> string!
+Examine.Search.DateTimeOffsetRange.Max.get -> System.DateTimeOffset?
+Examine.Search.DateTimeOffsetRange.MaxInclusive.get -> bool
+Examine.Search.DateTimeOffsetRange.Min.get -> System.DateTimeOffset?
+Examine.Search.DateTimeOffsetRange.MinInclusive.get -> bool
+Examine.Search.IFacetOperations.FacetDateTimeRange(string! field, params Examine.Search.DateTimeOffsetRange[]! dateTimeRanges) -> Examine.Search.IFacetOperations!

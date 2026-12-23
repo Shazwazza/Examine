@@ -467,6 +467,35 @@ namespace Examine.Lucene.Search
             return new LuceneFacetOperation(this);
         }
 
+        internal IFacetOperations FacetInternal(string field, params DateTimeOffsetRange[] dateTimeRanges)
+        {
+            dateTimeRanges ??= Array.Empty<DateTimeOffsetRange>();
+
+            var fieldValueType = _searchContext.GetFieldValueType(field);
+            var dateTimeType = fieldValueType as DateTimeType;
+
+            long ToTicks(DateTimeOffset value) => dateTimeType?.ToIndexedTicks(value) ?? value.UtcTicks;
+
+            var longRanges = new Int64Range[dateTimeRanges.Length];
+            for (var i = 0; i < dateTimeRanges.Length; i++)
+            {
+                var range = dateTimeRanges[i];
+                longRanges[i] = new Int64Range(
+                    range.Label,
+                    range.Min.HasValue ? ToTicks(range.Min.Value) : long.MinValue,
+                    !range.Min.HasValue || range.MinInclusive,
+                    range.Max.HasValue ? ToTicks(range.Max.Value) : long.MaxValue,
+                    !range.Max.HasValue || range.MaxInclusive);
+            }
+
+            var valueType = fieldValueType as IIndexFacetValueType;
+            var facet = new FacetLongField(field, longRanges, GetFacetField(field), isTaxonomyIndexed: valueType?.IsTaxonomyFaceted ?? false);
+
+            _facetFields.Add(facet);
+
+            return new LuceneFacetOperation(this);
+        }
+
         private string GetFacetField(string field)
         {
             if(_facetsConfig is null)
